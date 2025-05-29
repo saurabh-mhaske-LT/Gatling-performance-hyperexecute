@@ -1,0 +1,34 @@
+---
+version: 0.1
+runson: linux
+
+autosplit: true
+concurrency: 1
+scenarioCommandStatusOnly: true
+background:
+  - mvn spring-boot:run -Dspring-boot.run.main-class=dev.simonverhoeven.gatlingdemo.GatlingDemoApplication || true
+runtime:
+  - language: java
+    version: "17"
+uploadArtefacts:
+
+  - name: TestReport
+    path:
+    - target/gatling/**
+
+pre:
+  - mvn dependency:resolve
+
+testDiscovery:
+  type: raw
+  mode: static
+  command: echo "Test"
+
+testRunnerCommand: mvn gatling:test
+
+retryOnFailure: true
+maxRetries: 1
+
+jobLabel: [Performance, Gatlling]
+
+
