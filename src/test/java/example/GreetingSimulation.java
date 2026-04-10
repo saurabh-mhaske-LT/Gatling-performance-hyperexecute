@@ -1,6 +1,9 @@
-package dev.simonverhoeven.gatlingdemo;
+package example;
 
 import io.gatling.javaapi.core.ChainBuilder;
+import io.gatling.javaapi.core.ClosedInjectionStep;
+import io.gatling.javaapi.core.OpenInjectionStep;
+import io.gatling.javaapi.core.PopulationBuilder;
 import io.gatling.javaapi.core.ScenarioBuilder;
 import io.gatling.javaapi.core.Simulation;
 import io.gatling.javaapi.http.HttpProtocolBuilder;
@@ -36,9 +39,69 @@ public class GreetingSimulation extends Simulation {
             );
 
     public GreetingSimulation() {
-        this.setUp(sampleScenario.injectOpen(constantUsersPerSec(100).during(Duration.ofSeconds(60))))
+        this.setUp(getPopulationBuilder())
                 .assertions(forAll().failedRequests().percent().lte(1D))
                 .protocols(httpProtocol);
+    }
+
+    /**
+     * Open workload model - users arrive at a specified rate
+     */
+    public static OpenInjectionStep openLoadProfile() {
+        String injectType = System.getProperty("injectType", "constantUsersPerSec");
+        int users = Integer.getInteger("users", 10);
+        int duration = Integer.getInteger("duration", 30);
+        int rampDuration = Integer.getInteger("rampDuration", 60);
+        int usersStart = Integer.getInteger("usersStart", users / 2);
+        int usersEnd = Integer.getInteger("usersEnd", users);
+
+        switch (injectType.toLowerCase()) {
+            case "soaktest":
+                return rampUsers(users).during(Duration.ofSeconds(rampDuration));
+            case "capacitytest":
+                return rampUsersPerSec(1).to(users).during(Duration.ofSeconds(duration));
+            case "stresspeakusers":
+                return stressPeakUsers(users).during(Duration.ofSeconds(duration));
+            case "rampuserspersec":
+                return rampUsersPerSec(usersStart).to(usersEnd).during(Duration.ofSeconds(duration));
+            case "constantusers":
+                return rampUsers(users).during(Duration.ofSeconds(rampDuration));
+            default:
+                return constantUsersPerSec(users).during(Duration.ofSeconds(duration));
+        }
+    }
+
+    /**
+     * Closed workload model - maintains constant concurrent users
+     */
+    public static ClosedInjectionStep closedLoadProfile() {
+        int users = Integer.getInteger("users", 10);
+        int duration = Integer.getInteger("duration", 30);
+        String injectType = System.getProperty("injectType", "constantUsersPerSec");
+
+        switch (injectType.toLowerCase()) {
+            case "soaktest":
+            case "capacitytest":
+                return rampConcurrentUsers(1).to(users).during(Duration.ofSeconds(duration));
+            default:
+                return constantConcurrentUsers(users).during(Duration.ofSeconds(duration));
+        }
+    }
+
+    /**
+     * Determine which workload model to use based on test type
+     */
+    private PopulationBuilder getPopulationBuilder() {
+        String workloadModel = System.getProperty("workloadModel", "open");
+        String injectType = System.getProperty("injectType", "constantUsersPerSec");
+
+        if ("closed".equalsIgnoreCase(workloadModel) ||
+                "soaktest".equalsIgnoreCase(injectType) ||
+                "capacitytest".equalsIgnoreCase(injectType)) {
+            return sampleScenario.injectClosed(closedLoadProfile());
+        } else {
+            return sampleScenario.injectOpen(openLoadProfile());
+        }
     }
 
     ChainBuilder greeting = exec(http("get greeting")
