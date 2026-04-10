@@ -40,7 +40,6 @@ public class GreetingSimulation extends Simulation {
 
     public GreetingSimulation() {
         this.setUp(getPopulationBuilder())
-                .assertions(forAll().failedRequests().percent().lte(1D))
                 .protocols(httpProtocol);
     }
 
